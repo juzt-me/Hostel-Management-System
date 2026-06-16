@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  OWNER
+  ADMIN
+}
+
+enum PropertyType {
+  HOSTEL
+  PG
+  CO_LIVING
+}
+
+enum GenderType {
+  BOYS
+  GIRLS
+  CO_ED
+}
+
+enum RoomType {
+  SINGLE
+  DOUBLE
+  TRIPLE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum NotificationType {
+  BOOKING
+  PAYMENT
+  RECOMMENDATION
+  PROPERTY_SUBMITTED
+  GENERAL
+}
+
+model User {
+  id               String          @id @default(cuid())
+  email            String          @unique
+  password         String
+  role             Role            @default(STUDENT)
+  isEmailVerified  Boolean         @default(false)
+  emailVerifyToken String?
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  refreshToken     String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  studentProfile   StudentProfile?
+  ownerProfile     OwnerProfile?
+  bookings         Booking[]
+  reviews          Review[]
+  cart             Cart?
+  wishlist         Wishlist?
+  notifications    Notification[]
+  roommateProfile  RoommateMatch?
+}
+
+model StudentProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  phone            String?
+  profilePicture   String?
+  collegeName      String?
+  department       String?
+  emergencyContact String?
+  studentIdUrl     String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model OwnerProfile {
+  id             String     @id @default(cuid())
+  userId         String     @unique
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  phone          String
+  profilePicture String?
+  isVerified     Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  properties     Property[]
+}
+
+model College {
+  id         String     @id @default(cuid())
+  name       String     @unique
+  latitude   Float
+  longitude  Float
+  area       String
+  properties Property[]
+}
+
+model Area {
+  id         String     @id @default(cuid())
+  name       String     @unique
+  city       String     @default("Coimbatore")
+  properties Property[]
+}
+
+model Amenity {
+  id                 String              @id @default(cuid())
+  name               String              @unique
+  icon               String?
+  PropertyAmenity    PropertyAmenity[]
+}
+
+model Property {
+  id               String            @id @default(cuid())
+  ownerId          String
+  owner            OwnerProfile      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name             String
+  description      String
+  type             PropertyType
+  gender           GenderType
+  areaId           String
+  area             Area              @relation(fields: [areaId], references: [id])
+  collegeId        String?
+  college          College?          @relation(fields: [collegeId], references: [id])
+  address          String
+  latitude         Float
+  longitude        Float
+  distanceFromCollege Float?
+  images           String[]
+  videos           String[]
+  isApproved       Boolean           @default(false)
+  isActive         Boolean           @default(true)
+  avgRating        Float             @default(0)
+  totalReviews     Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  rooms            Room[]
+  amenities        PropertyAmenity[]
+  reviews          Review[]
+  cartItems        CartItem[]
+  wishlistItems    WishlistItem[]
+  bookings         Booking[]
+}
+
+model PropertyAmenity {
+  id         String   @id @default(cuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenityId  String
+  amenity    Amenity  @relation(fields: [amenityId], references: [id])
+
+  @@unique([propertyId, amenityId])
+}
+
+model Room {
+  id          String    @id @default(cuid())
+  propertyId  String
+  property    Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomNumber  String
+  type        RoomType
+  totalBeds   Int
+  availableBeds Int
+  pricePerMonth Float
+  securityDeposit Float
+  isAC        Boolean   @default(false)
+  hasAttachedBath Boolean @default(false)
+  images      String[]
+  isAvailable Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  bookings    Booking[]
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  propertyId     String
+  property       Property      @relation(fields: [propertyId], references: [id])
+  roomId         String
+  room           Room          @relation(fields: [roomId], references: [id])
+  checkInDate    DateTime
+  durationMonths Int
+  totalAmount    Float
+  securityDeposit Float
+  serviceCharge  Float
+  gst            Float
+  grandTotal     Float
+  status         BookingStatus @default(PENDING)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  payment        Payment?
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id             String   @id @default(cuid())
+  cartId         String
+  cart           Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id])
+  roomId         String?
+  durationMonths Int      @default(1)
+  checkInDate    DateTime?
+  createdAt      DateTime @default(now())
+}
+
+model Wishlist {
+  id        String         @id @default(cuid())
+  userId    String         @unique
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     WishlistItem[]
+  createdAt DateTime       @default(now())
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  wishlistId String
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@unique([wishlistId, propertyId])
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  bookingId        String        @unique
+  booking          Booking       @relation(fields: [bookingId], references: [id])
+  razorpayOrderId  String?
+  razorpayPaymentId String?
+  razorpaySignature String?
+  amount           Float
+  status           PaymentStatus @default(PENDING)
+  invoiceUrl       String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  propertyId    String
+  property      Property @relation(fields: [propertyId], references: [id])
+  foodRating    Int?
+  cleanlinessRating Int?
+  securityRating Int?
+  wifiRating    Int?
+  staffRating   Int?
+  roomRating    Int?
+  overallRating Int
+  comment       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, propertyId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+}
+
+model RoommateMatch {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  college         String?
+  department      String?
+  language        String?
+  foodPreference  String?
+  studySchedule   String?
+  sleepSchedule   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
